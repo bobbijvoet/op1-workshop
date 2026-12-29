@@ -18,16 +18,39 @@ Same data path as the track volume and pan CCs: a value of 0–127 is scaled ove
 
 hundekraft 3.3.2 and 3.3.3 (`ext/kennel/synth_sdk/kennel/kn_mx.c` and `kn_mx.h` are identical in both). Two files change.
 
+## Compiler setup (macOS)
+
+The build needs Blackfin GCC 13.3.0 and binutils 2.42, which no package manager installs ready-made. `hundekraft-toolchain-mac.sh` builds both from source into `~/op1-plugin-work/toolchain/bfin` (30–60 minutes, mostly waiting). It needs the Xcode command line tools (`xcode-select --install`) and Homebrew (`brew.sh`); it installs `gmp`, `mpfr` and `libmpc` itself when they are missing and checks the two source downloads against their SHA-256.
+
+```
+mkdir -p ~/op1-plugin-work
+cp hundekraft-toolchain-mac.sh ~/op1-plugin-work/setup-toolchain.sh
+chmod +x ~/op1-plugin-work/setup-toolchain.sh
+~/op1-plugin-work/setup-toolchain.sh      # ends with "toolchain ready"
+```
+
+Finished steps are skipped, so after a failure fix the cause and run it again.
+
 ## Apply and build
 
 ```
 tar xf source/hundekraft-3.3.3-source.tar.gz
 cd hundekraft-3.3.3-source
-patch -p1 < ../source/hundekraft-eq-cc-90-92.patch
-python3 build.py --verify        # "changed": kn_mx.c, kn_mx.h
+python3 build.py --verify        # "changed": [] on the untouched tree
+python3 build.py --firmware <op1_246.op1> --toolchain ~/op1-plugin-work/toolchain/bfin/bin
 ```
 
-Then build as the bundle's `README.md` describes (`python3 build.py --firmware <op1_246.op1> --toolchain <dir> --binutils <dir>`, Blackfin GCC 13.3.0 and binutils 2.42). A patched build has no reference hash in `expected.json`; compare it with an unpatched build from the same toolchain instead.
+Build the untouched tree first: the report's `matches_published_firmware` must be `true`, otherwise the patched build cannot be judged. Then apply the patch and build again in a second copy of the tree:
+
+```
+cd .. && cp -r hundekraft-3.3.3-source hundekraft-eq && cd hundekraft-eq
+patch -p1 < ../source/hundekraft-eq-cc-90-92.patch
+python3 build.py --verify        # "changed": kn_mx.c, kn_mx.h
+rm -rf build
+python3 build.py --firmware <op1_246.op1> --toolchain ~/op1-plugin-work/toolchain/bfin/bin
+```
+
+The patched build has no reference hash in `expected.json` (`matches_published_firmware` is `false` there by design); compare it with the untouched build made on the same machine.
 
 ## Test on the OP-1
 
